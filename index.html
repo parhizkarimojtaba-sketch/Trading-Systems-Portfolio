@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Position Size Calculator — Risk Management Tool</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3;
+    --muted:#8b949e; --accent:#2f81f7; --green:#3fb950; --red:#f85149;
+    --gold:#d29922;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:linear-gradient(160deg,#0d1117 0%,#101826 100%);
+    color:var(--text); font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .app{width:100%; max-width:860px;}
+  header{text-align:center; margin-bottom:28px;}
+  header h1{font-size:26px; font-weight:700; letter-spacing:.3px;}
+  header h1 span{color:var(--accent);}
+  header p{color:var(--muted); font-size:14px; margin-top:6px;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media(max-width:720px){.grid{grid-template-columns:1fr;}}
+  .card{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:22px;
+  }
+  .card h2{font-size:15px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:1.2px; margin-bottom:18px; font-weight:600;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px;}
+  .field input, .field select{
+    width:100%; background:#0d1117; border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px; color:var(--text); font-size:15px;
+    outline:none; transition:border .15s;
+  }
+  .field input:focus{border-color:var(--accent);}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .side-toggle{display:flex; gap:8px; margin-bottom:16px;}
+  .side-toggle button{
+    flex:1; padding:10px; border-radius:8px; border:1px solid var(--border);
+    background:#0d1117; color:var(--muted); font-size:14px; font-weight:600;
+    cursor:pointer; transition:all .15s;
+  }
+  .side-toggle button.long.active{background:rgba(63,185,80,.15); border-color:var(--green); color:var(--green);}
+  .side-toggle button.short.active{background:rgba(248,81,73,.15); border-color:var(--red); color:var(--red);}
+  .results .stat{
+    display:flex; justify-content:space-between; align-items:baseline;
+    padding:13px 0; border-bottom:1px solid var(--border);
+  }
+  .results .stat:last-child{border-bottom:none;}
+  .stat .k{color:var(--muted); font-size:13px;}
+  .stat .v{font-size:17px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .v.big{font-size:24px; color:var(--accent);}
+  .v.green{color:var(--green);} .v.red{color:var(--red);} .v.gold{color:var(--gold);}
+  .warn{
+    margin-top:14px; padding:11px 14px; border-radius:8px; font-size:13px;
+    background:rgba(248,81,73,.1); border:1px solid rgba(248,81,73,.4);
+    color:#ffa198; display:none;
+  }
+  .rr-bar{margin-top:16px;}
+  .rr-bar .track{height:10px; border-radius:6px; background:#0d1117;
+    border:1px solid var(--border); overflow:hidden; display:flex;}
+  .rr-bar .risk{background:var(--red); height:100%;}
+  .rr-bar .reward{background:var(--green); height:100%;}
+  .rr-bar .lbl{display:flex; justify-content:space-between; font-size:11px;
+    color:var(--muted); margin-top:5px;}
+  footer{text-align:center; margin-top:22px; color:var(--muted); font-size:12px;}
+  footer b{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>⚖️ Position Size <span>Calculator</span></h1>
+    <p>Risk-first position sizing for spot &amp; futures — never blow an account again</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Trade Setup</h2>
+      <div class="side-toggle">
+        <button id="btnLong" class="long active" onclick="setSide('long')">▲ LONG</button>
+        <button id="btnShort" class="short" onclick="setSide('short')">▼ SHORT</button>
+      </div>
+      <div class="field">
+        <label>Account Equity (USDT)</label>
+        <input type="number" id="equity" value="5000" min="0" step="any" oninput="calc()">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Risk per Trade (%)</label>
+          <input type="number" id="riskPct" value="1" min="0.1" max="100" step="0.1" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>Leverage (×)</label>
+          <input type="number" id="lev" value="1" min="1" max="125" step="1" oninput="calc()">
+        </div>
+      </div>
+      <div class="field">
+        <label>Entry Price</label>
+        <input type="number" id="entry" value="60000" min="0" step="any" oninput="calc()">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Stop-Loss Price</label>
+          <input type="number" id="stop" value="58800" min="0" step="any" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>Take-Profit Price</label>
+          <input type="number" id="tp" value="63600" min="0" step="any" oninput="calc()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card results">
+      <h2>Position &amp; Risk</h2>
+      <div class="stat"><span class="k">Position Size</span><span class="v big" id="posSize">—</span></div>
+      <div class="stat"><span class="k">Position Value</span><span class="v" id="posValue">—</span></div>
+      <div class="stat"><span class="k">Margin Required</span><span class="v gold" id="margin">—</span></div>
+      <div class="stat"><span class="k">Risk Amount (if stopped)</span><span class="v red" id="riskAmt">—</span></div>
+      <div class="stat"><span class="k">Potential Profit (at TP)</span><span class="v green" id="profit">—</span></div>
+      <div class="stat"><span class="k">Risk : Reward</span><span class="v" id="rr">—</span></div>
+      <div class="stat"><span class="k">Stop Distance</span><span class="v" id="stopDist">—</span></div>
+
+      <div class="rr-bar">
+        <div class="track"><div class="risk" id="barRisk" style="width:33%"></div><div class="reward" id="barReward" style="width:67%"></div></div>
+        <div class="lbl"><span>Risk</span><span>Reward</span></div>
+      </div>
+      <div class="warn" id="warn"></div>
+    </div>
+  </div>
+
+  <footer>Built by <b>[YOUR NAME]</b> · Trading Systems Developer · Python / Pine Script / MQL5 · Contact me on LaborX</footer>
+</div>
+
+<script>
+let side = 'long';
+function setSide(s){
+  side = s;
+  document.getElementById('btnLong').classList.toggle('active', s==='long');
+  document.getElementById('btnShort').classList.toggle('active', s==='short');
+  calc();
+}
+const $ = id => document.getElementById(id);
+const fmt = (n, d=2) => isFinite(n) ? n.toLocaleString('en-US',{maximumFractionDigits:d}) : '—';
+
+function calc(){
+  const eq   = +$('equity').value || 0;
+  const rPct = (+$('riskPct').value || 0)/100;
+  const lev  = Math.max(1, +$('lev').value || 1);
+  const entry= +$('entry').value || 0;
+  const stop = +$('stop').value  || 0;
+  const tp   = +$('tp').value    || 0;
+  const warn = $('warn');
+  warn.style.display='none';
+
+  // validate stop side
+  const stopBad = side==='long' ? stop>=entry : stop<=entry;
+  if(entry<=0 || stop<=0 || eq<=0){ return; }
+  if(stopBad){
+    warn.textContent = side==='long'
+      ? '⚠ For a LONG, stop-loss must be BELOW entry price.'
+      : '⚠ For a SHORT, stop-loss must be ABOVE entry price.';
+    warn.style.display='block';
+  }
+
+  const stopDist = Math.abs(entry-stop);
+  const riskUsd  = eq*rPct;
+  const qty      = stopDist>0 ? riskUsd/stopDist : 0;
+  const posVal   = qty*entry;
+  const margin   = posVal/lev;
+  const tpDist   = side==='long' ? tp-entry : entry-tp;
+  const profit   = qty*tpDist;
+  const rr       = stopDist>0 && tpDist>0 ? tpDist/stopDist : NaN;
+
+  $('posSize').textContent = fmt(qty,6)+' units';
+  $('posValue').textContent= fmt(posVal)+' USDT';
+  $('margin').textContent  = fmt(margin)+' USDT';
+  $('riskAmt').textContent = '−'+fmt(riskUsd)+' USDT ('+fmt(rPct*100,1)+'%)';
+  $('profit').textContent  = (tpDist>0?'+':'')+fmt(profit)+' USDT';
+  $('rr').textContent      = isFinite(rr) ? '1 : '+fmt(rr,2) : '—';
+  $('stopDist').textContent= fmt(stopDist)+' ('+fmt(stopDist/entry*100,2)+'%)';
+
+  if(isFinite(rr)){
+    const rw = Math.min(90, Math.max(10, rr/(1+rr)*100));
+    $('barRisk').style.width  = (100-rw)+'%';
+    $('barReward').style.width= rw+'%';
+  }
+  if(margin>eq){
+    warn.textContent='⚠ Margin required exceeds your equity — reduce size, raise leverage, or widen risk settings.';
+    warn.style.display='block';
+  }
+}
+calc();
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a31e64e358c319d3',t:'MTc4Nzg2ODQ5OA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

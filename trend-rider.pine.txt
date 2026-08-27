@@ -1,0 +1,75 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0
+// © [YOUR_TRADINGVIEW_USERNAME]
+// Trend Rider Pro — EMA Trend + RSI Filter + ATR Stop System
+// Portfolio sample by [YOUR NAME] — Trading Systems Developer
+// Open-source: feel free to use. For custom versions, message me.
+
+//@version=6
+indicator("Trend Rider Pro [EMA + RSI + ATR Stops]", shorttitle="Trend Rider Pro", overlay=true)
+
+// ───────────────────────── Inputs ─────────────────────────
+grpTrend  = "Trend Engine"
+fastLen   = input.int(21,  "Fast EMA",  minval=1, group=grpTrend)
+slowLen   = input.int(55,  "Slow EMA",  minval=2, group=grpTrend)
+
+grpFilter = "Entry Filter"
+useRsi    = input.bool(true, "Use RSI filter", group=grpFilter)
+rsiLen    = input.int(14, "RSI Length", minval=2, group=grpFilter)
+rsiBull   = input.int(50, "RSI must be above (longs)",  minval=1, maxval=99, group=grpFilter)
+rsiBear   = input.int(50, "RSI must be below (shorts)", minval=1, maxval=99, group=grpFilter)
+
+grpRisk   = "Risk / Stops"
+atrLen    = input.int(14,   "ATR Length", minval=1, group=grpRisk)
+atrMult   = input.float(2.0,"ATR Stop Multiplier", minval=0.5, step=0.25, group=grpRisk)
+showStops = input.bool(true,"Show trailing ATR stop", group=grpRisk)
+
+grpUi     = "Display"
+showSig   = input.bool(true, "Show BUY/SELL labels", group=grpUi)
+paintBg   = input.bool(true, "Paint trend background", group=grpUi)
+
+// ──────────────────────── Calculations ────────────────────
+emaFast = ta.ema(close, fastLen)
+emaSlow = ta.ema(close, slowLen)
+rsiVal  = ta.rsi(close, rsiLen)
+atrVal  = ta.atr(atrLen)
+
+bullTrend = emaFast > emaSlow
+bearTrend = emaFast < emaSlow
+
+crossUp   = ta.crossover(emaFast, emaSlow)
+crossDown = ta.crossunder(emaFast, emaSlow)
+
+longOk  = crossUp   and (not useRsi or rsiVal > rsiBull)
+shortOk = crossDown and (not useRsi or rsiVal < rsiBear)
+
+// Trailing ATR stop (chandelier-style)
+var float trailStop = na
+if longOk
+    trailStop := close - atrMult * atrVal
+else if shortOk
+    trailStop := close + atrMult * atrVal
+else if bullTrend
+    trailStop := math.max(nz(trailStop), close - atrMult * atrVal)
+else if bearTrend
+    trailStop := math.min(nz(trailStop, close + atrMult * atrVal), close + atrMult * atrVal)
+
+// ───────────────────────── Plotting ───────────────────────
+pFast = plot(emaFast, "Fast EMA", color=color.new(color.aqua,   0), linewidth=2)
+pSlow = plot(emaSlow, "Slow EMA", color=color.new(color.orange, 0), linewidth=2)
+fill(pFast, pSlow, color=bullTrend ? color.new(color.teal, 85) : color.new(color.red, 85))
+
+plot(showStops ? trailStop : na, "ATR Trail Stop",
+     color=bullTrend ? color.new(color.green, 20) : color.new(color.red, 20),
+     style=plot.style_linebr, linewidth=1)
+
+bgcolor(paintBg ? (bullTrend ? color.new(color.teal, 94) : color.new(color.red, 94)) : na)
+
+plotshape(showSig and longOk,  "BUY",  shape.labelup,   location.belowbar,
+          color=color.new(color.green, 0), text="BUY",  textcolor=color.white, size=size.small)
+plotshape(showSig and shortOk, "SELL", shape.labeldown, location.abovebar,
+          color=color.new(color.red, 0),   text="SELL", textcolor=color.white, size=size.small)
+
+// ───────────────────────── Alerts ──────────────────────────
+// Webhook-ready: connect these alerts to any bot/executor.
+alertcondition(longOk,  "Trend Rider BUY",  "Trend Rider Pro: BUY {{ticker}} @ {{close}}")
+alertcondition(shortOk, "Trend Rider SELL", "Trend Rider Pro: SELL {{ticker}} @ {{close}}")
